@@ -45,7 +45,11 @@ Menü-Editor, Quad-Menüs). Deinstallieren: den Ordner `PESI3D-Tools` löschen.
   +402,35 · 403.120 · KD …) samt Punktsymbol. Maßstab aus dem Plan oder **mit zwei
   Klicks gemessen**; Punkte auf dem Blatt prüfen (grün = genutzt, orange =
   weggelassen), Codes wie Fußbodenhöhen oder Kanalsohlen an/aus, echte Höhen behalten
-  oder bei 0 beginnen. Die Ansicht zoomt auf das neue Gelände.
+  oder bei 0 beginnen. Die Ansicht zoomt auf das neue Gelände. Auch **US-Pläne**:
+  Maßstäbe wie `1" = 20'` oder `1/4" = 1'-0"`, Höhen wie `512'-6"` oder `513.25'`.
+  **Heights in** liest die Einheit des Plans (*Automatic*) oder m / cm / mm / ft / in
+  wählen — oder jede Einheit eintippen (`dm`, `yd`, `US survey ft`, `10 cm` oder eine
+  Zahl in Metern).
 - **Footprint** — Umriss · Rechteck, auf die ganze Box interpoliert · Rechteck innerhalb
   der Daten.
 - **Quads statt Dreiecke** — ein regelmäßiges Gitter, jede Fläche ein Quad, die
@@ -62,8 +66,10 @@ Menü-Editor, Quad-Menüs). Deinstallieren: den Ordner `PESI3D-Tools` löschen.
   **OK** ist ein Undo-Schritt, **Cancel** hinterlässt nichts.
 - **Edit Terrain…** — das Gelände merkt sich Quelle und Einstellungen; anwählen und
   später alles ändern.
-- Längen in Metern, funktioniert mit jeder Systemeinheit. Sicherheitsgrenze bei
-  1.000.000 Dreiecken (auf eigene Gefahr übergehbar).
+- **Einheiten** wie die Szene: Längen werden in der Anzeige-Einheit von 3ds Max
+  gezeigt und eingegeben (*Customize ▸ Units Setup*: mm, cm, m, km, in, ft, eigene) und
+  funktionieren mit jeder Systemeinheit. Sicherheitsgrenze bei 1.000.000 Dreiecken (auf
+  eigene Gefahr übergehbar).
 
 Beispielplan: [site_plan_spot_heights_1-200_A3.pdf](https://github.com/PESI3D/ingetrazo-topology/blob/main/examples/site_plan_spot_heights_1-200_A3.pdf)
 (ein erfundener Lageplan, aus der IngeTrazo-Version von Topology).
@@ -92,6 +98,12 @@ folder**). Bitte ein [Issue](../../issues) mit dem Log und, wenn möglich, einer
 Beispieldatei anlegen.
 
 ## Änderungen
+- **1.3** — **Einheiten wie die Szene**: alle Längen in der Anzeige-Einheit von 3ds Max
+  (in, ft, cm, mm …) statt immer Meter. **Terrain from Plan** auf dem Stand von
+  IngeTrazo-Topology 1.3: **US-Pläne** (`1" = 20'`, `512'-6"`, `513.25'`; FF/TW/INV
+  starten abgewählt), Höhen in der Einheit des Plans, *Plan in feet — show feet in
+  3ds Max*; **Heights in** nimmt auch eine frei eingetippte Einheit; *Measure scale*
+  nimmt eine Strecke mit Einheit (`10 m`, `32'`).
 - **1.2** — erstes Release der 3ds-Max-Version als Teil der **PESI3D Tools** (ein
   PESI3D-Menü und eine Werkzeugleiste für alle PESI3D-Werkzeuge): **Terrain from
   Plan…** (Höhenpunkte aus einem Lageplan-PDF); **saubere Quads** für Höhenlinien,

@@ -42,7 +42,10 @@ edited with *Edit Terrain…*.
   +402,35 · 403.120 · KD …) with their point symbols. The scale comes from the plan or
   is **measured with two clicks**; check the points on the sheet (green = used, orange =
   left out), switch codes such as floor levels or pipe inverts on/off, keep real
-  heights or start at 0. The view zooms to the new terrain.
+  heights or start at 0. The view zooms to the new terrain. **US plans** too: scales
+  like `1" = 20'` or `1/4" = 1'-0"`, heights like `512'-6"` or `513.25'`. **Heights
+  in** reads the plan's unit (*Automatic*), or pick m / cm / mm / ft / in — or type any
+  unit (`dm`, `yd`, `US survey ft`, `10 cm`, or a number of metres).
 - **Footprint** — outline · rectangle interpolated to the full box · rectangle cut
   inside the data.
 - **Quads instead of triangles** — a regular grid, every face a quad, the vertices
@@ -59,8 +62,9 @@ edited with *Edit Terrain…*.
   **OK** is one undo step, **Cancel** leaves nothing behind.
 - **Edit Terrain…** — the terrain remembers its source and settings; select it and
   change anything later.
-- Lengths are entered in metres and work with any system unit. Safety limit at
-  1,000,000 triangles (override at your own risk).
+- **Units** like the scene: lengths are shown and typed in the 3ds Max display unit
+  (*Customize ▸ Units Setup*: mm, cm, m, km, in, ft, custom) and work with any system
+  unit. Safety limit at 1,000,000 triangles (override at your own risk).
 
 Example plan: [site_plan_spot_heights_1-200_A3.pdf](https://github.com/PESI3D/ingetrazo-topology/blob/main/examples/site_plan_spot_heights_1-200_A3.pdf)
 (an invented site plan, from the IngeTrazo version of Topology).
@@ -88,6 +92,12 @@ folder**). Please open an [issue](../../issues) with the log and, if possible, a
 example file.
 
 ## Changelog
+- **1.3** — **units like the scene**: all lengths in the 3ds Max display unit (in, ft,
+  cm, mm …) instead of always metres. **Terrain from Plan** brought up to IngeTrazo
+  Topology 1.3: **US plans** (`1" = 20'`, `512'-6"`, `513.25'`; FF/TW/INV start
+  unticked), heights in the plan's unit, *Plan in feet — show feet in 3ds Max*;
+  **Heights in** also takes a unit typed in freely; *Measure scale* takes a distance
+  with a unit (`10 m`, `32'`).
 - **1.2** — first release of the 3ds Max version as part of **PESI3D Tools** (one
   PESI3D menu and toolbar for all PESI3D tools): **Terrain from Plan…** (spot heights
   from a site plan PDF); **clean quads** for contours, points and plans with a choice of
