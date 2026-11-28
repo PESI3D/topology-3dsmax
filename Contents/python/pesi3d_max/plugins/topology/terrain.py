@@ -147,7 +147,9 @@ def save_params(p: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Units: the terrain code works in system units; lengths are entered in m
+# Units: the terrain code works in system units; params are kept in metres
+# (record, QSettings) and shown in the 3ds Max display unit, like IngeTrazo
+# shows them in the model unit
 # ---------------------------------------------------------------------------
 
 def _rt():
@@ -162,8 +164,65 @@ def units_per_metre() -> float:
         return 1.0
 
 
+METRES_PER = {"millimeters": 0.001, "centimeters": 0.01, "meters": 1.0,
+              "kilometers": 1000.0, "inches": 0.0254, "feet": 0.3048,
+              "miles": 1609.344}
+UNIT_SHORT = {"millimeters": "mm", "centimeters": "cm", "meters": "m",
+              "kilometers": "km", "inches": "in", "feet": "ft", "miles": "mi"}
+
+
+def _name(v) -> str:
+    return str(v).lstrip("#").lower()
+
+
+def unit_from_settings(display, metric, us, custom_name, custom_value,
+                       custom_unit, system, system_scale):
+    """Metres per display unit and its label, from the 3ds Max Units Setup
+    (``units.DisplayType`` … ``units.SystemScale``). Feet-and-inches and
+    fractional displays count as decimal feet / inches (one number per
+    spinner, as in IngeTrazo)."""
+    d = _name(display)
+    if d == "metric":
+        k = _name(metric)
+    elif d == "us":
+        u = _name(us)
+        k = "feet" if "ft" in u else "miles" if "mi" in u else "inches"
+    elif d == "custom":
+        return (float(custom_value) * METRES_PER.get(_name(custom_unit), 1.0),
+                str(custom_name) or "units")
+    else:                                   # generic = system units
+        k = _name(system)
+        scale = float(system_scale)
+        if abs(scale - 1.0) > 1e-12:
+            return scale * METRES_PER.get(k, 1.0), "units"
+    if k not in METRES_PER:
+        return 1.0, "m"
+    return METRES_PER[k], UNIT_SHORT[k]
+
+
+def display_unit():
+    """(metres per display unit, label) of the current scene."""
+    try:
+        u = _rt().units
+        return unit_from_settings(u.DisplayType, u.MetricType, u.USType,
+                                  u.CustomName, u.CustomValue, u.CustomUnit,
+                                  u.SystemType, u.SystemScale)
+    except Exception:  # noqa: BLE001
+        return 1.0, "m"
+
+
+def unit_decimals(dec, mpu) -> int:
+    """Fewer decimals for small units (cm, mm), more for km."""
+    return min(4, max(0, dec - math.floor(-math.log10(mpu) + 1e-9)))
+
+
+def fmt_metres(m: float, unit, dec=2) -> str:
+    mpu, label = unit
+    return f"{m / mpu:,.{unit_decimals(dec, mpu)}f} {label}"
+
+
 def fmt_len(v_sys: float, dec=2) -> str:
-    return f"{v_sys / units_per_metre():,.{dec}f} m"
+    return fmt_metres(v_sys / units_per_metre(), display_unit(), dec)
 
 
 def solver_params(p: dict) -> dict:
@@ -2672,6 +2731,8 @@ def _make_dialog_class():
             self.setWindowTitle(f"Topology — {what}")
             self.setAttribute(Qt.WA_DeleteOnClose, True)
             self.setMinimumWidth(460)
+            self.unit = display_unit()          # (metres per unit, label)
+            self._shown = {}                    # length spinner → (value, m)
             self._build_ui()
             self._load_ui()
             self._timer = QTimer(self)
@@ -2688,6 +2749,28 @@ def _make_dialog_class():
             self._schedule()
 
         # ---------------- UI ----------------
+        def lspin(self, lo, hi, dec=2, step=0.1, special=None):
+            """A length spinner: range and step in metres, shown in the
+            display unit (_load_ui/_read_ui convert)."""
+            mpu, label = self.unit
+            st = step / mpu
+            e = 10 ** math.floor(math.log10(st))
+            st = min((1, 2, 5, 10), key=lambda k: abs(k * e - st)) * e
+            d = unit_decimals(dec, mpu)
+            return dspin(round(lo / mpu, d), hi / mpu, d, st, f" {label}", special)
+
+        def _lset(self, spin, metres):
+            spin.setValue(metres / self.unit[0])
+            self._shown[spin] = (spin.value(), metres)
+
+        def _lget(self, spin):
+            """Metres; an untouched spinner keeps its exact value (no
+            rounding drift through ft/in on every OK)."""
+            shown, metres = self._shown.get(spin, (None, None))
+            if shown is not None and spin.value() == shown:
+                return metres
+            return spin.value() * self.unit[0]
+
         def _build_ui(self):
             lay = QVBoxLayout(self)
             self.setStyleSheet("QGroupBox { margin-top: 10px; padding-top: 8px; }"
@@ -2705,12 +2788,12 @@ def _make_dialog_class():
             gl.addWidget(self.btn_read, 1, 2)
             lay.addWidget(g)
             # Clean up lines (contours)
-            self.sp_simplify = dspin(0, 1000, 2, 0.05, " m", "Off")
+            self.sp_simplify = self.lspin(0, 1000, 2, 0.05, "Off")
             self.sp_smooth_l = QSpinBox()
             self.sp_smooth_l.setRange(0, 10)
             self.sp_smooth_l.setSpecialValueText("Off")
             self.sp_smooth_l.setSuffix(" passes")
-            self.sp_minlen = dspin(0, 100000, 1, 1.0, " m", "Off")
+            self.sp_minlen = self.lspin(0, 100000, 1, 1.0, "Off")
             self.lbl_clean = QLabel("")
             if contours:
                 g = QGroupBox("Clean up lines")
@@ -2732,13 +2815,13 @@ def _make_dialog_class():
             self.sp_cells = QSpinBox()
             self.sp_cells.setRange(MIN_CELLS_SIDE, MAX_CELLS_SIDE)
             self.sp_cells.setSingleStep(10)
-            self.sp_csize = dspin(0.01, 10000, 3, 0.25)
+            self.sp_csize = self.lspin(0.01, 10000, 3, 0.25)
             self.cb_bound = QComboBox()
             self.cb_peaks = QComboBox()
             self.cb_peaks.addItem("Rounded (interpolated)", "round")
             self.cb_peaks.addItem("Flat", "flat")
-            self.sp_sr = dspin(0, 1000, 1, 0.5, " m", "Off (raw)")
-            self.sp_maxedge = dspin(0, 100000, 2, 1.0, " m", "Off")
+            self.sp_sr = self.lspin(0, 1000, 1, 0.5, "Off (raw)")
+            self.sp_maxedge = self.lspin(0, 100000, 2, 1.0, "Off")
             self.lbl_grid = QLabel("")
             self.cb_angle = QComboBox()
             self.cb_angle.addItem("Along the site (auto)", "auto")
@@ -2772,7 +2855,8 @@ def _make_dialog_class():
                 gl.addWidget(self.sp_sr, 5, 1)
                 self.sp_sr.setToolTip(
                     "Off: the surface runs exactly through every contour.\n"
-                    "A radius (e.g. 2–5 m) rounds the whole surface off "
+                    f"A radius (e.g. {fmt_metres(2, self.unit, 0)} – "
+                    f"{fmt_metres(5, self.unit, 0)}) rounds the whole surface off "
                     "without creases at the lines.")
             else:
                 g = QGroupBox("Triangulation")
@@ -2806,7 +2890,7 @@ def _make_dialog_class():
                     "are no longer vertices.")
             self.chk_soft = QCheckBox("Smooth shading (smoothing groups)")
             self.chk_skirt = QCheckBox("Skirt, depth below the lowest point:")
-            self.sp_depth = dspin(0, 100000, 2, 0.5)
+            self.sp_depth = self.lspin(0, 100000, 2, 0.5)
             self.chk_bottom = QCheckBox("Close the bottom (solid)")
             self.chk_cont = QCheckBox("Include the contours (child spline)")
             self.chk_map = QCheckBox("Include a contour map (flat, at the base)")
@@ -2879,16 +2963,16 @@ def _make_dialog_class():
             p = self.params
             for w in self._widgets():
                 w.blockSignals(True)
-            self.sp_simplify.setValue(p["simplify"])
+            self._lset(self.sp_simplify, p["simplify"])
             self.sp_smooth_l.setValue(p["smooth"])
-            self.sp_minlen.setValue(p["min_len"])
+            self._lset(self.sp_minlen, p["min_len"])
             self.rb_cells.setChecked(p["res_mode"] == "cells")
             self.rb_size.setChecked(p["res_mode"] == "size")
             self.sp_cells.setValue(p["cells"])
-            self.sp_csize.setValue(p["cell_size"])
-            self.sp_sr.setValue(p["smooth_r"])
-            self.sp_maxedge.setValue(p["max_edge"])
-            self.sp_depth.setValue(p["skirt_depth"])
+            self._lset(self.sp_csize, p["cell_size"])
+            self._lset(self.sp_sr, p["smooth_r"])
+            self._lset(self.sp_maxedge, p["max_edge"])
+            self._lset(self.sp_depth, p["skirt_depth"])
             self.cb_bound.setCurrentIndex(max(0, self.cb_bound.findData(p["boundary"])))
             self.cb_peaks.setCurrentIndex(max(0, self.cb_peaks.findData(p["peaks"])))
             self.chk_quads.setChecked(p["quads"])
@@ -2910,21 +2994,21 @@ def _make_dialog_class():
             return normalize_params({
                 "res_mode": "cells" if self.rb_cells.isChecked() else "size",
                 "cells": self.sp_cells.value(),
-                "cell_size": self.sp_csize.value(),
+                "cell_size": self._lget(self.sp_csize),
                 "boundary": self.cb_bound.currentData(),
                 "peaks": self.cb_peaks.currentData(),
-                "simplify": self.sp_simplify.value(),
+                "simplify": self._lget(self.sp_simplify),
                 "smooth": self.sp_smooth_l.value(),
-                "min_len": self.sp_minlen.value(),
-                "max_edge": self.sp_maxedge.value(),
+                "min_len": self._lget(self.sp_minlen),
+                "max_edge": self._lget(self.sp_maxedge),
                 "soft": self.chk_soft.isChecked(),
                 "quads": self.chk_quads.isChecked(),
                 "quad_rim": self.cb_rim.currentData(),
                 "grid_angle": self.cb_angle.currentData(),
                 "rim_relax": self.chk_relax.isChecked(),
-                "smooth_r": self.sp_sr.value(),
+                "smooth_r": self._lget(self.sp_sr),
                 "skirt": self.chk_skirt.isChecked(),
-                "skirt_depth": self.sp_depth.value(),
+                "skirt_depth": self._lget(self.sp_depth),
                 "bottom": self.chk_bottom.isChecked(),
                 "contours": self.chk_cont.isChecked(),
                 "map": self.chk_map.isChecked(),

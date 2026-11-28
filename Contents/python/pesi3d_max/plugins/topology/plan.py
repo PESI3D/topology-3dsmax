@@ -6,14 +6,52 @@ survey_pdf finds the height texts and their point symbols on the sheet;
 here they become point records (metres via the plan scale), get checked,
 and the dialog lets the user correct them before the terrain is built.
 
-The functions below are copied unchanged from the IngeTrazo plugin
-Topology 1.2 (topology_tool/__init__.py, "Terrain from Plan"); keep them in
-sync. pdf_vectors.py, survey_pdf.py, page_view.py and _vendor/pypdf are
-copied unchanged from there too.
+The functions below are copied from the IngeTrazo plugin Topology 1.3
+(topology_tool/__init__.py, "Terrain from Plan"; heights in the plan's unit,
+imperial plans, a height unit typed in freely); keep them in sync. Adapted
+for 3ds Max: no viewport, metres → system units, the 3ds Max display unit
+instead of the document's units (_alt_txt, Measure scale, «Plan in feet»
+switches the display units). pdf_vectors.py, survey_pdf.py, page_view.py and
+_vendor/pypdf are copied unchanged from there too.
 """
 from __future__ import annotations
 
 from .terrain import TITLE, VERSION, dedupe_points
+
+
+def _imperial_label(n):
+    """« (1/4\" = 1'-0\")» for the 1:N of a common imperial scale."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return ""
+    from fractions import Fraction
+    if n in (8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 384):
+        f = Fraction(12, n)
+        txt = (f"{f.numerator}/{f.denominator}" if f.denominator > 1
+               else str(f.numerator))
+        if f > 1 and f.denominator > 1:
+            w = f.numerator // f.denominator
+            r = f - w
+            txt = f"{w} {r.numerator}/{r.denominator}"
+        return f' ({txt}" = 1\'-0")'
+    if n % 12 == 0 and n >= 120:
+        return f' (1" = {n // 12}\')'
+    return ""
+
+
+_UNIT = [-1.0, None]          # (time, display unit) — read once per moment
+
+
+def _alt_txt(v, _scale=1.0, dec=3):
+    """Metres → a length in the 3ds Max display unit (IngeTrazo: in the
+    document's units)."""
+    import time
+    from .terrain import display_unit, fmt_metres
+    now = time.monotonic()
+    if _UNIT[1] is None or now - _UNIT[0] > 0.5:
+        _UNIT[:] = [now, display_unit()]
+    return fmt_metres(v, _UNIT[1], dec)
 
 
 def _survey_checks(recs):
@@ -92,7 +130,17 @@ def survey_to_local(recs, origin="min", keep_height=False):
     return pts, (e0, n0, h0)
 
 
-def survey_from_pdf(precs, scale):
+#: The unit the heights are WRITTEN in on a plan. «Automatic» takes it
+#: from the plan itself (feet on an imperial plan, else metres); the
+#: others only convert an odd plan. Any other unit can be typed in
+#: (survey_pdf.length_unit_metres).
+HEIGHT_UNITS = (("auto", "Automatic (from the plan)", None),
+                ("m", "m (as written)", 1.0), ("cm", "cm", 0.01),
+                ("mm", "mm", 0.001), ("ft", "ft", 0.3048),
+                ("in", "in", 0.0254))
+
+
+def survey_from_pdf(precs, scale, hfactor=1.0):
     """Spot heights read from a plan (paper points, see survey_pdf) →
     survey records in metres. ``scale`` = the plan scale number (200 for
     1:200)."""
@@ -102,7 +150,8 @@ def survey_from_pdf(precs, scale):
     recs = []
     for i, p in enumerate(sorted(precs, key=lambda q: (-q["py"], q["px"]))):
         r = {"row": i, "no": str(i + 1), "e": p["px"] * k, "n": p["py"] * k,
-             "h": p["value"], "code": p["code"], "use": True, "note": "",
+             "h": p["value"] * hfactor, "h_raw": p["value"],
+             "code": p["code"], "use": True, "note": "",
              "hard": False, "code_off": False, "manual": None,
              "label": p["label"], "px": p["px"], "py": p["py"],
              "symbol": p["symbol"]}
@@ -230,6 +279,7 @@ def _make_survey_class():
                                    QListWidgetItem, QPushButton,
                                    QSplitter, QTableWidget,
                                    QTableWidgetItem, QVBoxLayout, QWidget)
+    from .survey_pdf import length_unit_metres
     SurveyView = _make_survey_view_class()
 
     MAX_ROWS = 20000          # rows shown in the table (all are imported)
@@ -300,6 +350,34 @@ def _make_survey_class():
                 "and type that distance.")
             self.b_measure.clicked.connect(self._measure)
             sl.addWidget(self.b_measure)
+            sl.addSpacing(12)
+            sl.addWidget(QLabel("Heights in:", gs))
+            self.c_hunit = QComboBox(gs)
+            for code, label, _f in HEIGHT_UNITS:
+                self.c_hunit.addItem(label, code)
+            self.c_hunit.setEditable(True)
+            self.c_hunit.setInsertPolicy(QComboBox.NoInsert)
+            self.c_hunit.setCompleter(None)
+            self.c_hunit.setMinimumWidth(170)
+            self.c_hunit.setToolTip(
+                "The unit the heights are written in on the plan. Automatic: "
+                "read from the plan — metres on a metric plan, feet on an "
+                "imperial one («1\" = 20'», «512'-6\"»). Pick a unit only "
+                "when a plan needs converting.\nOr type any unit: dm, yd, "
+                "US survey ft, a number with a unit («10 cm») or a number "
+                "of metres («0.3048»).")
+            self.c_hunit.editTextChanged.connect(self._hunit_changed)
+            sl.addWidget(self.c_hunit)
+            self._plan_unit = None
+            self.c_docunit = QCheckBox("", gs)
+            self.c_docunit.setChecked(True)
+            self.c_docunit.setVisible(False)
+            self.c_docunit.setToolTip(
+                "The plan is drawn in another unit than the scene shows: "
+                "work on in the plan's unit (the 3ds Max display units, "
+                "Customize ▸ Units Setup, are switched when the terrain is "
+                "built — lengths themselves do not change).")
+            sl.addWidget(self.c_docunit)
             lay.addWidget(gs)
 
             # table | codes
@@ -412,10 +490,15 @@ def _make_survey_class():
             self.c_sheet.setCurrentIndex(page)
             self.c_sheet.setVisible(d["pages"] > 1)
             self.l_sheet.setVisible(d["pages"] > 1)
+            self._plan_unit = d["info"].get("unit")
+            self._update_docunit()
             if d["scale"]:
                 self.scale = float(d["scale"])
                 self.s_scale.setValue(self.scale)
-                self._scale_src = ("green", f"read from the plan: «1:{d['scale']}»")
+                self._scale_src = ("green", f"read from the plan: «1:{d['scale']}»"
+                                   + _imperial_label(d["scale"]
+                                                     if self._plan_unit
+                                                     == "imperial" else 0))
             else:
                 self.scale = float(self.s_scale.value())
                 self._scale_src = ("orange", "not found on the plan — "
@@ -444,7 +527,8 @@ def _make_survey_class():
                              "this sheet — is it a vector PDF (not a scan)?")
                 self.b_build.setEnabled(False)
                 return
-            self.recs = survey_from_pdf(d["recs"], self.scale)
+            self.recs = survey_from_pdf(d["recs"], self.scale,
+                                        self._hfactor() or 1.0)
             xs = [r["e"] for r in self.recs]
             ys = [r["n"] for r in self.recs]
             self.info = {"zone": None, "grid": "local",
@@ -486,24 +570,100 @@ def _make_survey_class():
             self._fill_table()
             self._update_summary()
 
+        def _hfactor(self):
+            """Metres per height unit on the plan — None when a typed unit
+            cannot be read."""
+            code = "auto"
+            if hasattr(self, "c_hunit"):
+                text = self.c_hunit.currentText().strip()
+                i = self.c_hunit.findText(text)
+                if i < 0:                          # typed in freely
+                    return length_unit_metres(text)
+                code = self.c_hunit.itemData(i)
+            if code in (None, "auto"):
+                code = "ft" if self._plan_unit == "imperial" else "m"
+            return dict((c, f) for c, _l, f in HEIGHT_UNITS
+                        if f is not None).get(code, 1.0)
+
+        def _docunit_target(self):
+            """The 3ds Max display units the plan calls for — or None."""
+            if self._plan_unit not in ("metric", "imperial"):
+                return None
+            from .terrain import display_unit
+            imperial = display_unit()[1] in ("in", "ft", "yd", "mi")
+            if self._plan_unit == "imperial" and not imperial:
+                return "imperial"
+            if self._plan_unit == "metric" and imperial:
+                return "metric"
+            return None
+
+        def _update_docunit(self):
+            target = self._docunit_target()
+            if target is None:
+                self.c_docunit.setVisible(False)
+                return
+            self.c_docunit.setText(
+                "Plan in feet — show feet in 3ds Max"
+                if target == "imperial" else
+                "Metric plan — show metres in 3ds Max")
+            self.c_docunit.setVisible(True)
+
+        def _apply_docunit(self):
+            if not (self.c_docunit.isVisible() and self.c_docunit.isChecked()):
+                return
+            target = self._docunit_target()
+            if target is None:
+                return
+            from pymxs import runtime as rt
+            if target == "imperial":
+                rt.units.DisplayType = rt.Name("us")
+                rt.units.USType = rt.Name("ft_frac_in")
+            else:
+                rt.units.DisplayType = rt.Name("metric")
+                rt.units.MetricType = rt.Name("meters")
+
+        def _hunit_changed(self, *_a):
+            f = self._hfactor()
+            self.c_hunit.setStyleSheet(
+                "" if f else "QComboBox { border: 1px solid #d04040; }")
+            if not f:
+                self._update_summary()
+                return
+            for r in self.recs or []:
+                if r.get("h_raw") is not None:
+                    r["h"] = r["h_raw"] * f
+            if self.recs:
+                _survey_checks(self.recs)
+                survey_apply(self.recs, self.codes_on)
+                self._fill_table()
+                self._update_summary()
+
         def _measure(self):
             if self.pdf is None:
                 return
 
             def done(d_pt, _a, _b):
                 from .survey_pdf import PT_TO_MM
+                from .terrain import display_unit
+                mpu, label = display_unit()
                 mm = d_pt * PT_TO_MM
-                real, ok = QInputDialog.getDouble(
+                txt, ok = QInputDialog.getText(
                     self, "Measure scale",
                     f"The two points are {mm:.1f} mm apart on paper.\n"
-                    "Real distance between them (m):", 10.0, 0.001,
-                    1_000_000.0, 3)
+                    f"Real distance between them ({label}, or with a unit, "
+                    "e.g. «10 m», «32'»):", text=f"{10.0 / mpu:g}")
+                real = 0.0
+                if ok:                     # a bare number: the display unit
+                    try:
+                        real = float(txt.strip().replace(",", ".")) * mpu
+                    except ValueError:
+                        real = length_unit_metres(txt) or 0.0
                 if not ok or real <= 0:
                     return
                 n = real * 1000.0 / mm
                 self._measured = round(n, 1)
                 self._scale_src = ("blue", f"measured: {mm:.1f} mm on paper = "
-                                   f"{real:g} m")
+                                   f"{_alt_txt(real, 1.0)}")
                 self.s_scale.setValue(self._measured)
                 self._show_scale_src()
 
@@ -564,9 +724,9 @@ def _make_survey_class():
                 it.setCheckState(Qt.Checked if r["use"] else Qt.Unchecked)
                 t.setItem(i, 0, it)
                 vals = [r.get("label") or r["no"],
-                        "" if r["e"] is None else f"{r['e']:.3f}",
-                        "" if r["n"] is None else f"{r['n']:.3f}",
-                        "" if r["h"] is None else f"{r['h']:.3f}",
+                        "" if r["e"] is None else _alt_txt(r["e"], 1.0),
+                        "" if r["n"] is None else _alt_txt(r["n"], 1.0),
+                        "" if r["h"] is None else _alt_txt(r["h"], 1.0),
                         r["code"], r["note"]]
                 for c, v in enumerate(vals, start=1):
                     cell = QTableWidgetItem(v)
@@ -638,8 +798,15 @@ def _make_survey_class():
                              "a terrain needs at least three.")
                 self.b_build.setEnabled(False)
                 return
+            if not self._hfactor():
+                self._banner("error", "Heights in: unknown unit — pick one or "
+                             "type e.g. dm, yd, US survey ft, 10 cm or 0.3048 "
+                             "(metres).")
+                self.b_build.setEnabled(False)
+                return
             txt = (f"<b>{used:,} of {len(self.recs):,} heights</b> go into "
-                   f"the terrain · area {ex[0]:,.0f} × {ex[1]:,.0f} m")
+                   f"the terrain · area {_alt_txt(ex[0], 1.0, 0)} × "
+                   f"{_alt_txt(ex[1], 1.0, 0)}")
             if off:
                 txt += f" · {off} left out (orange — see Note)"
             if len(self.recs) > MAX_ROWS:
@@ -658,6 +825,8 @@ def _make_survey_class():
 
         def _build(self):
             import os
+            if not self._hfactor():
+                return
             pts, origin, how = self.points()
             if len(pts) < 3:
                 return
@@ -668,6 +837,7 @@ def _make_survey_class():
                                "placement": how,
                                "origin": list(origin) if origin else None,
                                "scale": self.scale}}
+            self._apply_docunit()
             # the plan is read in metres, the terrain works in system units
             from pymxs import runtime as rt
             from . import terrain
@@ -678,7 +848,8 @@ def _make_survey_class():
             if origin is not None:
                 _e0, _n0, h0 = origin
                 rt.pushPrompt(
-                    f"{TITLE}: lowest height {h0:,.2f} m is at z 0." if h0 else
+                    f"{TITLE}: lowest height {_alt_txt(h0, 1.0, 2)} is at z 0."
+                    if h0 else
                     f"{TITLE}: heights kept above sea level.")
 
         def done(self, r):
@@ -688,6 +859,8 @@ def _make_survey_class():
             super().done(r)
 
     return SurveyDialog
+
+
 
 
 def survey_ask_file(parent):

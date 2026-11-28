@@ -50,5 +50,40 @@ class PlanTest(unittest.TestCase):
         self.assertAlmostEqual(recs[0]["e"], e / 2)
 
 
+    def test_heights_in_feet(self):
+        recs_m = self.plan.survey_from_pdf(self.d["recs"], 200)
+        recs_ft = self.plan.survey_from_pdf(self.d["recs"], 200, 0.3048)
+        for a, b in zip(recs_m, recs_ft):
+            self.assertAlmostEqual(a["e"], b["e"])          # plan scale: metres
+            self.assertAlmostEqual(a["h"] * 0.3048, b["h"])  # heights converted
+            self.assertEqual(a["h_raw"], b["h_raw"])
+
+
+class HeightUnitTest(unittest.TestCase):
+    def test_names_numbers_and_junk(self):
+        from pesi3d_max.plugins.topology.plan import HEIGHT_UNITS
+        from pesi3d_max.plugins.topology.survey_pdf import length_unit_metres as f
+        for code, _label, factor in HEIGHT_UNITS:
+            if factor is not None:
+                self.assertEqual(f(code), factor, code)
+        self.assertEqual(f(" Feet "), 0.3048)
+        self.assertAlmostEqual(f("US survey ft"), 1200 / 3937)
+        self.assertAlmostEqual(f("us-ft"), 1200 / 3937)
+        self.assertEqual(f('"'), 0.0254)
+        self.assertEqual(f("32'") / 32, 0.3048)
+        self.assertEqual(f("Yards"), 0.9144)
+        self.assertAlmostEqual(f("10 cm"), 0.1)
+        self.assertAlmostEqual(f("0,5 m"), 0.5)
+        self.assertAlmostEqual(f("0.3048"), 0.3048)         # bare = metres
+        for bad in ("", "xyz", "-1 m", "0", "m m", "Automatic"):
+            self.assertIsNone(f(bad), bad)
+
+    def test_imperial_scale_label(self):
+        from pesi3d_max.plugins.topology.plan import _imperial_label
+        self.assertEqual(_imperial_label(48), ' (1/4" = 1\'-0")')
+        self.assertEqual(_imperial_label(240), ' (1" = 20\')')
+        self.assertEqual(_imperial_label(200), "")
+
+
 if __name__ == "__main__":
     unittest.main()
