@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Pesi (pesi3d.de)
-"""Topology - Terrain from Plan: spot heights read from a site plan (PDF).
+"""TopoGrid - Site Plan to Terrain: spot heights read from a site plan (PDF).
 
 survey_pdf finds the height texts and their point symbols on the sheet;
 here they become point records (metres via the plan scale), get checked,
@@ -285,10 +285,10 @@ def _make_survey_class():
     MAX_ROWS = 20000          # rows shown in the table (all are imported)
 
     class SurveyDialog(QDialog):
-        """Step 1 of «Terrain from Plan»: read the spot heights of a plan
+        """Step 1 of «Site Plan to Terrain»: read the spot heights of a plan
         (PDF), show them on the sheet and in a table (codes, suspicious
         ones in orange) and let the user correct them and the scale.
-        «Build Terrain ▸» hands the points to the Terrain from Points
+        «Build Terrain ▸» hands the points to the Points to Terrain
         dialog with its live preview."""
 
         def __init__(self, path, parent=None):
@@ -302,7 +302,7 @@ def _make_survey_class():
             self.scale = None
             self._notes = []
             self._found_bits = []
-            self.setWindowTitle(f"{TITLE} {VERSION} — Terrain from Plan")
+            self.setWindowTitle(f"{TITLE} {VERSION} — Site Plan to Terrain")
             self.setModal(False)
             self.setAttribute(Qt.WA_DeleteOnClose, True)
             self._build_ui()
@@ -878,7 +878,7 @@ def survey_ask_file(parent):
 
 
 def show_plan(path=None):
-    """PESI3D ▸ Topology ▸ Terrain from Plan…"""
+    """PESI3D ▸ TopoGrid ▸ Site Plan to Terrain…"""
     global _SURVEY, _SURVEY_OPEN
     from .terrain import _max_main_window, _numpy_ok
     if not _numpy_ok():

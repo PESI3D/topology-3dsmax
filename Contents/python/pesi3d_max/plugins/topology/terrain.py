@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Pesi (pesi3d.de)
-"""PESI3D Topology for 3ds Max — terrain from contour lines or from points.
+"""PESI3D TopoGrid for 3ds Max (until 1.3: Topology) — terrain from contour
+lines or from points.
 
-* **Terrain from Contours** — select contour splines that lie at their
+* **Contours to Terrain** — select contour splines that lie at their
   altitudes. A regular grid is laid over them, every grid node gets its
   height by harmonic interpolation between the contours (no terraces),
   optional rounded summits & pits and a smoothing radius; clean-up of
   messy lines (simplify, smooth, ignore short lines).
-* **Terrain from Points** — select Point helpers, mesh/poly objects
+* **Points to Terrain** — select Point helpers, mesh/poly objects
   (their vertices) or splines (their knots). A Delaunay TIN goes exactly
   through every point; long rim triangles can be trimmed.
-* **Terrain from Plan** (1.1) - the spot heights of a site plan (vector
-  PDF), see plan.py; they become a Terrain from Points.
+* **Site Plan to Terrain** (1.1) - the spot heights of a site plan (vector
+  PDF), see plan.py; they become a Points to Terrain.
 
 Both: footprint (outline / rectangle interpolated / rectangle cut),
 optional skirt with closed bottom, the contours and a flat contour map as
@@ -43,8 +44,8 @@ except Exception:  # noqa: BLE001
     pass
 
 KEY = "pesi_topology"
-TITLE = "Topology"
-VERSION = "1.3"
+TITLE = "TopoGrid"
+VERSION = "1.4"
 APPDATA_ID = 0x50D3A2               # node AppData slot (Grading uses …A1)
 CHILD_ID = 0x50D3A3                 # AppData tag on the child splines
 SETTINGS_ORG = "PESI3D"
@@ -2622,7 +2623,7 @@ def commit(res, data, p_ui, p_sys, old=None, select=True):
     """Create the terrain (or replace ``old``) as ONE undo step."""
     import pymxs
     rt = _rt()
-    with pymxs.undo(True, "Topology"):
+    with pymxs.undo(True, TITLE):
         rec = make_record(data, p_ui)
         name = _next_name() if old is None else str(old.name)
         node, kids, A, failed = build_node(res, p_sys, data, rec,
@@ -2726,9 +2727,9 @@ def _make_dialog_class():
                 what = "Edit Terrain"
             else:
                 self.params = load_params()
-                what = ("Terrain from Contours" if self.mode == "contours"
-                        else "Terrain from Points")
-            self.setWindowTitle(f"Topology — {what}")
+                what = ("Contours to Terrain" if self.mode == "contours"
+                        else "Points to Terrain")
+            self.setWindowTitle(f"{TITLE} — {what}")
             self.setAttribute(Qt.WA_DeleteOnClose, True)
             self.setMinimumWidth(460)
             self.unit = display_unit()          # (metres per unit, label)
@@ -3290,23 +3291,23 @@ def _open(data, old=None):
 def _numpy_ok():
     """numpy needed; offers the one-click install (pesi3d_max.deps)."""
     from ... import deps
-    return deps.ensure(("numpy",), "Topology")
+    return deps.ensure(("numpy",), TITLE)
 
 
 def show_contours():
-    """Terrain from Contours… — selected splines."""
+    """Contours to Terrain… — selected splines."""
     if not _numpy_ok():
         return None
     segs, _n = gather_contours()
     if not segs:
         _message("Select the contour lines (splines at their altitudes), "
-                 "then run Terrain from Contours.")
+                 "then run Contours to Terrain.")
         return None
     return _open({"mode": "contours", "cset": ContourSet.from_segs(segs)})
 
 
 def show_points():
-    """Terrain from Points… — Point helpers, mesh vertices, spline knots."""
+    """Points to Terrain… — Point helpers, mesh vertices, spline knots."""
     if not _numpy_ok():
         return None
     pts, _k = gather_points()
@@ -3318,11 +3319,12 @@ def show_points():
 
 
 def show_edit():
-    """Edit Terrain… — one selected terrain made by Topology."""
+    """Edit Terrain… — one selected terrain made by TopoGrid (or Topology)."""
     if not _numpy_ok():
         return None
     node = selected_terrain()
     if node is None:
-        _message("Select one terrain made by Topology, then run Edit Terrain.")
+        _message("Select one terrain made by TopoGrid (or Topology), then run "
+                 "Edit Terrain.")
         return None
     return _open(data_from_record(terrain_record(node)), node)

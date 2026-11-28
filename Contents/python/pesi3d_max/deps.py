@@ -1,7 +1,7 @@
 """Python packages the plugins need but 3ds Max does not ship (numpy).
 
     from pesi3d_max import deps
-    if not deps.ensure(("numpy",), "Topology"):
+    if not deps.ensure(("numpy",), "TopoGrid"):
         return
 
 ensure() imports the packages; if one is missing it asks the user and installs

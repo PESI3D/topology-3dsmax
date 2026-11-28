@@ -1,6 +1,8 @@
-# Topology — Gelände für 3ds Max
+# TopoGrid — Gelände für 3ds Max
 
-![Topology](screenshot.webp)
+*Hieß bis Version 1.3 **Topology**.*
+
+![TopoGrid](screenshot.webp)
 
 Erzeugt ein Gelände aus **Höhenlinien (Splines)**, aus **Punkten** oder aus den
 **Höhenpunkten eines Lageplans (PDF)** — für Lagepläne, Landschafts- und
@@ -12,15 +14,15 @@ Stadtplanung, bereit zum Rendern und Scattern. Auf Wunsch mit sauberen Quads.
 - **3ds Max 2025 oder neuer** (getestet mit 3ds Max 2027). Das Werkzeug nutzt PySide6
   (Qt 6) und das Menüsystem, das mit 3ds Max 2025 kam; 3ds Max 2024 und älter werden
   nicht unterstützt.
-- **numpy** im Python von 3ds Max — siehe [numpy](#numpy) unten. Topology bietet beim
+- **numpy** im Python von 3ds Max — siehe [numpy](#numpy) unten. TopoGrid bietet beim
   ersten Start an, es mit einem Klick zu installieren.
 
 ## Installation
-1. `Topology-3dsMax-<Version>.zip` vom [neuesten Release](../../releases/latest) laden.
+1. `TopoGrid-3dsMax-<Version>.zip` vom [neuesten Release](../../releases/latest) laden.
 2. Nach `%APPDATA%\Autodesk\ApplicationPlugins\` entpacken — ergibt
    `...\ApplicationPlugins\PESI3D-Tools\PackageContents.xml`.
-3. 3ds Max neu starten → Menü **PESI3D ▸ Topology ▸** *Terrain from Contours… · Terrain
-   from Points… · Terrain from Plan… · Edit Terrain…* und die andockbare
+3. 3ds Max neu starten → Menü **PESI3D ▸ TopoGrid ▸** *Contours to Terrain… · Terrain
+   from Points… · Site Plan to Terrain… · Edit Terrain…* und die andockbare
    Werkzeugleiste **PESI3D**.
 
 Alle Befehle sind auch MacroScripts in der Kategorie **PESI3D** (Hotkey-Editor,
@@ -34,14 +36,14 @@ Menü-Editor, Quad-Menüs). Deinstallieren: den Ordner `PESI3D-Tools` löschen.
 *Edit Terrain…* bearbeiten.
 
 ## Funktionen
-- **Terrain from Contours…** — Höhenlinien-Splines auf ihrer Höhe auswählen. Ein
+- **Contours to Terrain…** — Höhenlinien-Splines auf ihrer Höhe auswählen. Ein
   regelmäßiges Gitter mit weicher Interpolation zwischen den Linien (keine Terrassen);
   runde oder flache **Kuppen & Senken**; **Smooth surface (radius)** nimmt die Knicke
   an den Linien heraus. **Clean up lines**: Vereinfachen, Glätten, kurze Linien
   ignorieren — zerstörungsfrei.
-- **Terrain from Points…** — Point-Helfer, Mesh/Poly-Vertices oder Spline-Knoten. Ein
+- **Points to Terrain…** — Point-Helfer, Mesh/Poly-Vertices oder Spline-Knoten. Ein
   Delaunay-Dreiecksnetz exakt durch jeden Punkt; lange Randdreiecke lassen sich kappen.
-- **Terrain from Plan…** — liest die **Höhenpunkte eines Lageplans** (Vektor-PDF:
+- **Site Plan to Terrain…** — liest die **Höhenpunkte eines Lageplans** (Vektor-PDF:
   +402,35 · 403.120 · KD …) samt Punktsymbol. Maßstab aus dem Plan oder **mit zwei
   Klicks gemessen**; Punkte auf dem Blatt prüfen (grün = genutzt, orange =
   weggelassen), Codes wie Fußbodenhöhen oder Kanalsohlen an/aus, echte Höhen behalten
@@ -72,18 +74,18 @@ Menü-Editor, Quad-Menüs). Deinstallieren: den Ordner `PESI3D-Tools` löschen.
   eigene Gefahr übergehbar).
 
 Beispielplan: [site_plan_spot_heights_1-200_A3.pdf](https://github.com/PESI3D/ingetrazo-topology/blob/main/examples/site_plan_spot_heights_1-200_A3.pdf)
-(ein erfundener Lageplan, aus der IngeTrazo-Version von Topology).
+(ein erfundener Lageplan, aus der IngeTrazo-Version von TopoGrid).
 
 ## numpy
 numpy ist eine **separate Installation** — ein freies Python-Paket (BSD-Lizenz), weder
 Teil von 3ds Max noch in diesem Zip enthalten. Beim ersten Start eines
-Topology-Werkzeugs fragt es nach und installiert numpy mit einem Klick (Internet
+TopoGrid-Werkzeugs fragt es nach und installiert numpy mit einem Klick (Internet
 nötig, keine Admin-Rechte; `pip install --user numpy` mit dem Python von 3ds Max, mit
 Fortschrittsfenster). Falls 3ds Max darum bittet, danach einmal neu starten.
 
 Es landet in deinem Benutzerordner (`%APPDATA%\Python\Python3xx\site-packages`), einmal
 **je Python-Version** von 3ds Max: 3ds Max 2025/2026 nutzen Python 3.11, 3ds Max 2027
-nutzt Python 3.13. Alle Plugins dieser 3ds-Max-Version teilen es sich; wer Topology
+nutzt Python 3.13. Alle Plugins dieser 3ds-Max-Version teilen es sich; wer TopoGrid
 entfernt, behält numpy (`python.exe -m pip uninstall numpy` entfernt es). Von Hand
 (Jahreszahl anpassen):
 
@@ -98,8 +100,15 @@ folder**). Bitte ein [Issue](../../issues) mit dem Log und, wenn möglich, einer
 Beispieldatei anlegen.
 
 ## Änderungen
+- **1.4** — **umbenannt in TopoGrid** (vorher *Topology*), damit es nicht mit den
+  Retopologie-Werkzeugen von 3ds Max und den jetzt in IngeTrazo eingebauten
+  Gelände-Befehlen verwechselt wird. Die Befehle heißen jetzt **Contours to Terrain… ·
+  Points to Terrain… · Site Plan to Terrain… · Edit Terrain…** unter **PESI3D ▸
+  TopoGrid**. Sonst ändert sich nichts: Tastenkürzel, Werkzeugleisten-Knöpfe,
+  gespeicherte Einstellungen und mit Topology erzeugte Gelände funktionieren weiter
+  (*Edit Terrain…*).
 - **1.3** — **Einheiten wie die Szene**: alle Längen in der Anzeige-Einheit von 3ds Max
-  (in, ft, cm, mm …) statt immer Meter. **Terrain from Plan** auf dem Stand von
+  (in, ft, cm, mm …) statt immer Meter. **Site Plan to Terrain** auf dem Stand von
   IngeTrazo-Topology 1.3: **US-Pläne** (`1" = 20'`, `512'-6"`, `513.25'`; FF/TW/INV
   starten abgewählt), Höhen in der Einheit des Plans, *Plan in feet — show feet in
   3ds Max*; **Heights in** nimmt auch eine frei eingetippte Einheit; *Measure scale*
@@ -115,7 +124,7 @@ Beispieldatei anlegen.
   Live-Vorschau, Edit Terrain.
 
 ## Für Entwickler
-Topology baut auf einem kleinen Gerüst auf (`Contents/python/pesi3d_max/`): Plugins sind
+TopoGrid baut auf einem kleinen Gerüst auf (`Contents/python/pesi3d_max/`): Plugins sind
 Module in `pesi3d_max/plugins/` mit `NAME` und `setup(app)`; `pesi3d_max.preview` liefert
 den PESI3D-Vorschau-Dialog; `examples/hello.py` ist eine Vorlage.
 `tools/install_dev.ps1` verlinkt eine Arbeitskopie nach `ApplicationPlugins`; Tests ohne
