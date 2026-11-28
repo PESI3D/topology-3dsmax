@@ -11,8 +11,11 @@ The functions below are copied from the IngeTrazo plugin Topology 1.3
 imperial plans, a height unit typed in freely); keep them in sync. Adapted
 for 3ds Max: no viewport, metres → system units, the 3ds Max display unit
 instead of the document's units (_alt_txt, Measure scale, «Plan in feet»
-switches the display units). pdf_vectors.py, survey_pdf.py, page_view.py and
-_vendor/pypdf are copied unchanged from there too.
+switches the display units) and the TopoGrid names (the window title says
+"Site Plan to Terrain"; in IngeTrazo the plugin stays "Topology" with
+"Terrain from Plan" - keep that difference when syncing). pdf_vectors.py,
+survey_pdf.py, page_view.py and _vendor/pypdf are copied unchanged from there
+too.
 """
 from __future__ import annotations
 
